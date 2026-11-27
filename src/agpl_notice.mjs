@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // AGPL-3.0 §13 Corresponding Source notice & upstream TryPost attribution metadata.
 
-export const ENGINE_VERSION = '0.1.0'
+export const ENGINE_VERSION = '0.2.0'
+export const RELEASE_TAG = 'v0.2.0'
 export const LICENSE_SPDX = 'AGPL-3.0-only'
 export const UPSTREAM_REPO = 'https://github.com/trypostit/trypost'
 export const UPSTREAM_COMMIT = '43c4561'
@@ -32,7 +33,8 @@ export function getAgplSourceOffer() {
     license: LICENSE_SPDX,
     licenseUrl: `${PUBLIC_SOURCE_REPO}/blob/main/LICENSE`,
     correspondingSourceUrl: PUBLIC_SOURCE_REPO,
-    archiveDownloadUrl: `${PUBLIC_SOURCE_REPO}/archive/refs/heads/main.zip`,
+    archiveDownloadUrl: `${PUBLIC_SOURCE_REPO}/releases/download/${RELEASE_TAG}/autovideo-publish-engine-agpl-${ENGINE_VERSION}.zip`,
+    sourceZipUrl: `${PUBLIC_SOURCE_REPO}/archive/refs/tags/${RELEASE_TAG}.zip`,
     modificationsUrl: `${PUBLIC_SOURCE_REPO}/blob/main/MODIFICATIONS.md`,
     upstream: {
       name: 'TryPost',

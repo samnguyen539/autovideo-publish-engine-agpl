@@ -1,6 +1,6 @@
 {
   "name": "autovideo-publish-engine-agpl",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Standalone AGPL-3.0 social publishing algorithms microservice & CLI adapted from TryPost (github.com/trypostit/trypost).",
   "license": "AGPL-3.0-only",
   "type": "module",

@@ -15,7 +15,18 @@ import { computeNextOccurrence, evaluateGbpAndPlatformReconcile, evaluateWebhook
 
 export const ROUTES = Object.freeze({
   'source-info': () => getAgplSourceOffer(),
-  'health': () => ({ ok: true, name: 'autovideo-publish-engine-agpl', version: ENGINE_VERSION, license: 'AGPL-3.0-only' }),
+  'health': () => ({
+    ok: true,
+    name: 'autovideo-publish-engine-agpl',
+    version: ENGINE_VERSION,
+    license: 'AGPL-3.0-only',
+    pid: process.pid,
+    rssBytes: process.memoryUsage().rss,
+    uptimeSec: Math.round(process.uptime()),
+    platform: process.platform,
+    arch: process.arch,
+    nodeVersion: process.version
+  }),
   'retry-reset': (p) => resolveNetworkLimitReset(p),
   'retry-plan': (p) => planPublishRetry(p),
   'stuck-recovery': (p) => evaluateStuckPostRecovery(p),

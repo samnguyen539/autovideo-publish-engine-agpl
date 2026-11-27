@@ -2,6 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import http from 'node:http'
 import path from 'node:path'
 import { createPublishEngineServer } from '../bin/server.mjs'
 
@@ -16,6 +17,19 @@ test('HTTP server exposes /health, AGPL §13 /agpl/source (JSON + HTML), and /v1
     const health = await fetch(`${base}/health`).then((r) => r.json())
     assert.equal(health.ok, true)
     assert.equal(health.data.license, 'AGPL-3.0-only')
+    assert.equal(health.data.version, '0.2.0')
+    assert.equal(typeof health.data.pid, 'number')
+    assert.ok(health.data.rssBytes > 0)
+
+    const rebindStatus = await new Promise((resolve, reject) => {
+      const r = http.request({ host: '127.0.0.1', port, path: '/health', headers: { Host: 'evil.example.com' } }, (res) => {
+        res.resume()
+        resolve(res.statusCode)
+      })
+      r.on('error', reject)
+      r.end()
+    })
+    assert.equal(rebindStatus, 403)
 
     const agplJson = await fetch(`${base}/agpl/source?format=json`).then((r) => r.json())
     assert.equal(agplJson.ok, true)
