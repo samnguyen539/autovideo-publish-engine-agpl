@@ -1,0 +1,30 @@
+{
+  "name": "autovideo-publish-engine-agpl",
+  "version": "0.1.0",
+  "description": "Standalone AGPL-3.0 social publishing algorithms microservice & CLI adapted from TryPost (github.com/trypostit/trypost).",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "bin": {
+    "av-publish-engine": "./bin/cli.mjs",
+    "av-publish-engine-server": "./bin/server.mjs"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "start": "node bin/server.mjs",
+    "check:size": "node scripts/check_size.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/samnguyen539/autovideo-publish-engine-agpl.git"
+  },
+  "keywords": [
+    "social-media",
+    "publishing",
+    "scheduling",
+    "agpl-3.0",
+    "trypost"
+  ]
+}

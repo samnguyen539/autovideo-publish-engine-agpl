@@ -1,0 +1,19 @@
+# Modifications Log (AGPL-3.0 Section 5(a))
+
+All files listed below were ported from PHP (Laravel) in
+[trypostit/trypost@43c4561](https://github.com/trypostit/trypost) to
+dependency-free Node.js ESM on **2026-11-27** by AutoVideo Publishing Module
+maintainers, and modified as documented below:
+
+| Module in this repo | Upstream TryPost source (`@43c4561`) | Date | Summary of port & modifications |
+|---|---|---|---|
+| `src/network_limit_reset.mjs` | `app/Support/Social/NetworkLimitReset.php` | 2026-11-27 | Ported unified header/body/Meta `X-Business-Use-Case-Usage` reset parser to JS; accepts plain header/body JSON objects without Laravel HTTP wrapper. |
+| `src/limit_retry_policy.mjs` | `app/Support/Social/LimitRetryPolicy.php`, `app/Jobs/PublishToSocialPlatform.php:326-460`, `app/Console/Commands/RecoverStuckPosts.php` | 2026-11-27 | Ported 1h→2h→4h (24h cap) limit backoff, 3-counter separation (`retry_count`, `processing_retry_count`, `limit_retries`), and stuck-post >1h recovery predicate; decoupled from Eloquent/Horizon. |
+| `src/publish_checkpoint.mjs` | `app/Support/Social/PublishCheckpoint.php`, `app/Services/Social/InstagramPublisher.php:134-175` | 2026-11-27 | Ported checkpoint key extractors (`tiktok_publish_id`, `instagram_workflow`, `instagram_comment_pending`, `x_media`), rate-limit cleanup mask, and unconfirmed first-comment duplicate guard. |
+| `src/analytics_rate_limits.mjs` | `app/Support/Analytics/AnalyticsRateLimits.php` | 2026-11-27 | Ported 30/min per-account + shared app/IP/instance caps; added pure in-memory sliding/cooldown evaluation per `(platform, accountId)` so one channel 429 never blocks other channels. |
+| `src/content_type_rules.mjs`, `src/media_validator.mjs` | `app/Enums/PostPlatform/ContentType.php`, `app/Rules/ContentTypeCompatibleWithMedia.php`, `app/Support/HeicConverter.php`, `app/Services/Media/MediaOptimizer.php` | 2026-11-27 | Ported platform SSOT caps (counts, durations, bytes, aspect ratios, HEIC sequence rejection, 10% resize budget plan & 256MB decode memory guard). **Fix:** added optional vertical aspect-ratio check for YouTube Shorts addressing upstream Issue `#545`. |
+| `src/cover_policy.mjs` | `app/Jobs/SetYouTubeCover.php`, `app/Jobs/SetFacebookReelCover.php` | 2026-11-27 | Ported 30×60s soft cover-poll state machine returning soft `ThumbnailWarning` without failing already-published posts. |
+| `src/analytics_cadence.mjs` | `app/Support/Analytics/SyncCadence.php`, `app/Jobs/ResolveTikTokVideoId.php`, `app/Console/Commands/ResolveTikTokVideoIds.php` | 2026-11-27 | Ported 60m first-read delay, 30d window (X `[2,3,7,14,28]`, Mastodon 31d), TikTok `publish_id -> video_id` sweep backoff (60s→10m→1h→24h/30d), and `deletedOnNetwork` helper noting upstream `#546` (Facebook Reel node verification). |
+| `src/posting_schedule.mjs`, `src/reflow_queue.mjs` | `app/Support/PostingSchedule.php`, `app/Support/Timezone.php`, `app/Actions/Post/Queue/ReflowChannelQueue.php` | 2026-11-27 | Ported 7-day IANA timezone schedule with DST gap/overlap resolution via `Intl.DateTimeFormat`, plus `next`/`top` queue reflow preserving `pending_approval` slots and local clock on timezone changes. |
+| `src/recurrence_gbp.mjs` | `app/Actions/Post/ScheduleNextOccurrence.php`, `app/Enums/Post/RecurrenceFrequency.php`, `app/Jobs/ReconcileGoogleBusinessPost.php`, `app/Services/WebhookService.php` | 2026-11-27 | Ported drift-free recurrence from series origin, GBP `PendingReview` 24h ceiling state machine, webhook 5-failure auto-pause rule, and **Fix:** added LinkedIn HTTP 422 duplicate reconciliation guard addressing upstream Issue `#537`. |
+| `src/agpl_notice.mjs`, `src/router.mjs`, `bin/server.mjs`, `bin/cli.mjs` | New standalone process wrapper | 2026-11-27 | Added zero-dependency Node.js CLI/HTTP transport and AGPL-3.0 §13 `/agpl/source` endpoint. |
