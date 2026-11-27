@@ -11,6 +11,8 @@ async function readStdin() {
   return Buffer.concat(chunks).toString('utf8').trim()
 }
 
+const NO_PAYLOAD_CMDS = new Set(['source-info', 'health', 'media-types'])
+
 async function main() {
   const cmd = process.argv[2] || ''
   if (!cmd || cmd === '--help' || cmd === '-h') {
@@ -18,7 +20,7 @@ async function main() {
     return
   }
   const argPayload = process.argv[3]
-  const raw = argPayload !== undefined ? argPayload : await readStdin()
+  const raw = argPayload !== undefined ? argPayload : (NO_PAYLOAD_CMDS.has(cmd) ? '' : await readStdin())
   const payload = raw ? JSON.parse(raw) : {}
   const data = dispatchCommand(cmd, payload)
   process.stdout.write(JSON.stringify({ ok: true, data }) + '\n')
