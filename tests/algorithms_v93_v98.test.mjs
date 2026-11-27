@@ -95,6 +95,16 @@ test('V95 PostingSchedule & ReflowChannelQueue respect IANA timezone, pending_ap
   assert.equal(reflow.assignments.find((a) => a.id === 'post_new').scheduledAtIso, '2026-12-02T02:00:00.000Z')
 })
 
+test('V95 DST transitions handle UTC>=+12 (Pacific/Auckland spring-forward & fall-back)', () => {
+  const sun0230 = [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, enabled: day === 0, times: day === 0 ? ['02:30'] : [] }))
+  const nzSpring = computeNextSlots({ days: sun0230, timezone: 'Pacific/Auckland', afterIso: '2026-09-26T13:30:00.000Z', count: 1 })
+  assert.equal(nzSpring.slots[0].utcIso, '2026-09-26T14:30:00.000Z')
+  assert.equal(nzSpring.slots[0].localLabel, '2026-09-27 03:30')
+  const nzFall = computeNextSlots({ days: sun0230, timezone: 'Pacific/Auckland', afterIso: '2026-04-04T13:00:00.000Z', count: 1 })
+  assert.equal(nzFall.slots[0].utcIso, '2026-04-04T13:30:00.000Z')
+  assert.equal(nzFall.slots[0].localLabel, '2026-04-05 02:30')
+})
+
 test('V96 & V98 Recurrence stays drift-free on month-end, GBP holds PendingReview up to 24h, LinkedIn 422 guarded, webhook pauses at 5', () => {
   // Series origin Jan 31 -> Feb 28 -> Mar 31 (no drift to 28!)
   const mar = computeNextOccurrence({

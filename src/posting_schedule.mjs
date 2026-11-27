@@ -64,8 +64,9 @@ function matchesWallClock(utcMs, y, mo, da, hh, mm, timeZone) {
  */
 export function zonedWallClockToUtcMs(year, month, day, hour, minute, timeZone) {
   const targetUtc = Date.UTC(year, month - 1, day, hour, minute, 0)
-  const offBefore = offsetMsAt(targetUtc - 12 * 3600_000, timeZone)
-  const offAfter = offsetMsAt(targetUtc + 12 * 3600_000, timeZone)
+  // ±24h spans beyond max IANA offset (±14h) so offBefore/offAfter always straddle any DST transition (incl. UTC>=+12).
+  const offBefore = offsetMsAt(targetUtc - 24 * 3600_000, timeZone)
+  const offAfter = offsetMsAt(targetUtc + 24 * 3600_000, timeZone)
   const candBefore = targetUtc - offBefore
   if (matchesWallClock(candBefore, year, month, day, hour, minute, timeZone)) return candBefore
   const candAfter = targetUtc - offAfter
