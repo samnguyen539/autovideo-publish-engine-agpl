@@ -48,26 +48,30 @@ export function getLocalParts(utcMs, timeZone) {
   return { year: m.year, month: m.month, day: m.day, hour: m.hour % 24, minute: m.minute, second: m.second, dow }
 }
 
+function offsetMsAt(utcMs, timeZone) {
+  const p = getLocalParts(utcMs, timeZone)
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - utcMs
+}
+
+function matchesWallClock(utcMs, y, mo, da, hh, mm, timeZone) {
+  const p = getLocalParts(utcMs, timeZone)
+  return p.year === y && p.month === mo && p.day === da && p.hour === hh && p.minute === mm
+}
+
 /**
  * Convert local wall clock (year, month, day, hour, minute) in IANA `timeZone` to UTC epoch ms.
  * Matches TryPost PostingSchedule semantics: DST spring-forward gap shifts forward; fall-back overlap takes first occurrence.
  */
 export function zonedWallClockToUtcMs(year, month, day, hour, minute, timeZone) {
   const targetUtc = Date.UTC(year, month - 1, day, hour, minute, 0)
-  let guess = targetUtc
-  for (let i = 0; i < 4; i++) {
-    const p = getLocalParts(guess, timeZone)
-    const asUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second)
-    const diff = targetUtc - asUtc
-    if (diff === 0) break
-    guess += diff
-  }
-  const earlier = guess - 3600_000
-  const ep = getLocalParts(earlier, timeZone)
-  if (ep.year === year && ep.month === month && ep.day === day && ep.hour === hour && ep.minute === minute) {
-    return earlier
-  }
-  return guess
+  const offBefore = offsetMsAt(targetUtc - 12 * 3600_000, timeZone)
+  const offAfter = offsetMsAt(targetUtc + 12 * 3600_000, timeZone)
+  const candBefore = targetUtc - offBefore
+  if (matchesWallClock(candBefore, year, month, day, hour, minute, timeZone)) return candBefore
+  const candAfter = targetUtc - offAfter
+  if (matchesWallClock(candAfter, year, month, day, hour, minute, timeZone)) return candAfter
+  // DST spring-forward gap: shift forward into the post-transition local clock (targetUtc - offBefore).
+  return candBefore
 }
 
 export function normalizeWeeklySchedule(daysInput) {

@@ -110,6 +110,18 @@ test('V92 MediaValidator SSOT supports HEIC transcode, refuses HEIC sequence, en
   assert.equal(ytShort.ok, true)
   assert.equal(ytShort.warnings.length, 1)
 
+  const docRejected = validateMediaForContentType({
+    contentType: 'instagram_feed',
+    media: [{ kind: 'document', filename: 'deck.pdf', mime: 'application/pdf', sizeBytes: 5 * 1024 * 1024 }]
+  })
+  assert.equal(docRejected.ok, false)
+
+  const docLinkedInTooBig = validateMediaForContentType({
+    contentType: 'linkedin_post',
+    media: [{ kind: 'document', filename: 'huge.pdf', mime: 'application/pdf', sizeBytes: 120 * 1024 * 1024 }]
+  })
+  assert.equal(docLinkedInTooBig.ok, false)
+
   const coverTimeout = evaluateCoverPollPolicy({ attempt: 30, processingStatus: 'processing' })
   assert.equal(coverTimeout.keepPostPublished, true)
   assert.equal(coverTimeout.nextAction, 'record_soft_warning')

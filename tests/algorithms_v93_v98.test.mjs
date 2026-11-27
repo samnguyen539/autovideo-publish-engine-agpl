@@ -60,6 +60,27 @@ test('V95 PostingSchedule & ReflowChannelQueue respect IANA timezone, pending_ap
   assert.equal(aliased.timezone, 'Asia/Ho_Chi_Minh')
   assert.equal(aliased.slots[0].utcIso, '2026-11-30T02:00:00.000Z')
 
+  // DST spring-forward gap (2026-03-08 02:30 America/New_York -> 03:30 EDT = 07:30Z, must NOT shift backward!)
+  const sun0230 = [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, enabled: day === 0, times: day === 0 ? ['02:30'] : [] }))
+  const dstSpring = computeNextSlots({
+    days: sun0230,
+    timezone: 'America/New_York',
+    afterIso: '2026-03-08T06:45:00.000Z', // 01:45 EST
+    count: 1
+  })
+  assert.equal(dstSpring.slots[0].utcIso, '2026-03-08T07:30:00.000Z')
+  assert.equal(dstSpring.slots[0].localLabel, '2026-03-08 03:30')
+
+  // DST fall-back overlap (2026-11-01 01:30 America/New_York -> first occurrence 05:30Z EDT)
+  const sun0130 = [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, enabled: day === 0, times: day === 0 ? ['01:30'] : [] }))
+  const dstFall = computeNextSlots({
+    days: sun0130,
+    timezone: 'America/New_York',
+    afterIso: '2026-11-01T05:00:00.000Z', // 01:00 EDT
+    count: 1
+  })
+  assert.equal(dstFall.slots[0].utcIso, '2026-11-01T05:30:00.000Z')
+
   // Slot 1 held by pending_approval (cho_duyet) must NOT be stolen by new queued post
   const reflow = reflowChannelQueue({
     days: WEEK_MON_WED_0900,

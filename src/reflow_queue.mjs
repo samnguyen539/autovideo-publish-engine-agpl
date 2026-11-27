@@ -19,23 +19,7 @@ function* iterSlotsAfter(days, tz, afterMs) {
   }
 }
 
-/**
- * Pure ReflowChannelQueue algorithm:
- * - Preserves slots held by scheduled AND pending_approval posts (cho_duyet).
- * - Position `next` takes first free slot; `top` shifts contiguous queued run up to first gap.
- * - On timezone change, tries same local wall clock in new zone first.
- */
-export function reflowChannelQueue(input = {}) {
-  const days = normalizeWeeklySchedule(input.days)
-  const tz = normalizeTimezone(input.timezone || 'UTC')
-  const prevTz = input.previousTimezone ? normalizeTimezone(input.previousTimezone) : null
-  const tzChanged = Boolean(prevTz && prevTz !== tz)
-  const nowMs = input.nowIso ? Date.parse(input.nowIso) : Date.now()
-  const afterMs = nowMs + 60_000
-  const position = input.position === 'top' ? 'top' : 'next'
-  const insertId = input.insertPostId ? String(input.insertPostId) : null
-
-  const rawPosts = Array.isArray(input.posts) ? input.posts : []
+function partitionQueuePosts(rawPosts, insertId, afterMs, tzChanged) {
   const queued = rawPosts
     .filter((p) => {
       if (!p?.id || String(p.id) === insertId) return false
@@ -45,71 +29,76 @@ export function reflowChannelQueue(input = {}) {
       return tzChanged && p.scheduleMode === 'queue' && p.status === 'pending_approval'
     })
     .sort((a, b) => Date.parse(a.scheduledAtIso) - Date.parse(b.scheduledAtIso) || String(a.id).localeCompare(String(b.id)))
-
   const queuedIds = new Set(queued.map((p) => String(p.id)))
   const taken = new Set()
   for (const p of rawPosts) {
-    if (!p?.id || String(p.id) === insertId) continue
-    if (tzChanged && queuedIds.has(String(p.id))) continue
+    if (!p?.id || String(p.id) === insertId || (tzChanged && queuedIds.has(String(p.id)))) continue
     const at = Date.parse(p.scheduledAtIso)
-    if (!Number.isFinite(at) || at <= afterMs) continue
-    if (p.status === 'scheduled' || p.status === 'pending_approval') taken.add(at)
+    if (Number.isFinite(at) && at > afterMs && (p.status === 'scheduled' || p.status === 'pending_approval')) taken.add(at)
   }
+  return { queued, taken }
+}
 
-  const placed = new Map()
-  const displaced = []
+function placeTopRun(days, tz, afterMs, insertId, placed, taken, targets) {
+  const run = [{ id: insertId }]
+  for (const slotMs of iterSlotsAfter(days, tz, afterMs)) {
+    if (placed.has(slotMs)) {
+      run.push(placed.get(slotMs))
+      placed.delete(slotMs)
+      targets.set(String(run.shift().id), slotMs)
+      continue
+    }
+    if (!taken.has(slotMs)) {
+      targets.set(String(run.shift().id), slotMs)
+      taken.add(slotMs)
+      run.length = 0
+      break
+    }
+  }
+  return run
+}
+
+/**
+ * Pure ReflowChannelQueue algorithm preserving `pending_approval` (cho_duyet) slots,
+ * `next`/`top` placement, and local clock on timezone change.
+ */
+export function reflowChannelQueue(input = {}) {
+  const days = normalizeWeeklySchedule(input.days)
+  const tz = normalizeTimezone(input.timezone || 'UTC')
+  const prevTz = input.previousTimezone ? normalizeTimezone(input.previousTimezone) : null
+  const tzChanged = Boolean(prevTz && prevTz !== tz)
+  const afterMs = (input.nowIso ? Date.parse(input.nowIso) : Date.now()) + 60_000
+  const position = input.position === 'top' ? 'top' : 'next'
+  const insertId = input.insertPostId ? String(input.insertPostId) : null
+  const { queued, taken } = partitionQueuePosts(Array.isArray(input.posts) ? input.posts : [], insertId, afterMs, tzChanged)
+
+  const placed = new Map(), displaced = [], targets = new Map()
   for (const post of queued) {
     const baseMs = Date.parse(post.scheduledAtIso)
     const slotMs = tzChanged ? sameLocalClockMs(baseMs, prevTz, tz) : baseMs
     if (slotMs > afterMs && hasSlotAt(days, tz, slotMs) && !placed.has(slotMs) && !(tzChanged && taken.has(slotMs))) {
-      placed.set(slotMs, post)
-      taken.add(slotMs)
-    } else {
-      displaced.push(post)
-    }
+      placed.set(slotMs, post); taken.add(slotMs)
+    } else displaced.push(post)
   }
 
-  const targets = new Map()
-  if (insertId && position === 'top') {
-    const run = [{ id: insertId }]
-    for (const slotMs of iterSlotsAfter(days, tz, afterMs)) {
-      if (placed.has(slotMs)) {
-        run.push(placed.get(slotMs))
-        placed.delete(slotMs)
-        targets.set(String(run.shift().id), slotMs)
-        continue
-      }
-      if (!taken.has(slotMs)) {
-        targets.set(String(run.shift().id), slotMs)
-        taken.add(slotMs)
-        run.length = 0
-        break
-      }
-    }
-    displaced.unshift(...run)
-  } else if (insertId) {
-    displaced.push({ id: insertId })
-  }
+  if (insertId && position === 'top') displaced.unshift(...placeTopRun(days, tz, afterMs, insertId, placed, taken, targets))
+  else if (insertId) displaced.push({ id: insertId })
 
   for (const [ms, post] of placed.entries()) targets.set(String(post.id), ms)
   if (displaced.length > 0) {
     for (const slotMs of iterSlotsAfter(days, tz, afterMs)) {
       if (taken.has(slotMs)) continue
-      targets.set(String(displaced.shift().id), slotMs)
-      taken.add(slotMs)
+      targets.set(String(displaced.shift().id), slotMs); taken.add(slotMs)
       if (displaced.length === 0) break
     }
   }
 
-  const assignments = []
-  const allTargetIds = new Set([...queued.map((p) => String(p.id)), ...(insertId ? [insertId] : [])])
-  for (const id of Array.from(allTargetIds).sort()) {
-    const ms = targets.get(id) ?? null
-    assignments.push({
-      id,
-      scheduledAtIso: ms ? new Date(ms).toISOString() : null,
-      scheduleMode: ms ? 'queue' : 'custom'
+  const allIds = Array.from(new Set([...queued.map((p) => String(p.id)), ...(insertId ? [insertId] : [])])).sort()
+  return {
+    timezone: tz,
+    assignments: allIds.map((id) => {
+      const ms = targets.get(id) ?? null
+      return { id, scheduledAtIso: ms ? new Date(ms).toISOString() : null, scheduleMode: ms ? 'queue' : 'custom' }
     })
   }
-  return { timezone: tz, assignments }
 }

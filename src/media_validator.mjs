@@ -87,6 +87,13 @@ export function validateMediaForContentType(input = {}) {
       }
       if (rule.minImageWidth && m.width && m.width < rule.minImageWidth) errors.push(`Item #${i + 1}: Image width ${m.width}px < ${rule.minImageWidth}px.`)
       if (rule.minImageHeight && m.height && m.height < rule.minImageHeight) errors.push(`Item #${i + 1}: Image height ${m.height}px < ${rule.minImageHeight}px.`)
+    } else if (kind === 'document') {
+      if (rule.maxDocBytes === null) errors.push(`Item #${i + 1}: Documents are not supported by ${input.contentType}.`)
+      else if (Number(m.sizeBytes || 0) > rule.maxDocBytes) {
+        errors.push(`Item #${i + 1}: Document size exceeds limit (${Math.round(rule.maxDocBytes / (1024 * 1024))} MB).`)
+      }
+    } else {
+      errors.push(`Item #${i + 1}: Unsupported media kind "${kind || 'unknown'}".`)
     }
   }
   const status = errors.length > 0 ? 'invalid_format' : actions.length > 0 ? 'needs_transcode' : 'direct_ready'
